@@ -1,0 +1,3528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rent Goblin - Find & Review Apartment Buildings</title>
+  <meta name="description" content="Read and write anonymous reviews of apartment buildings in Vancouver. Real tenant experiences on management, pests, noise, rent, and more.">
+  <link rel="canonical" href="https://rentgoblin.com">
+  <link rel="icon" type="image/png" href="images/goblin-logo.png">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Rent Goblin - Find & Review Apartment Buildings">
+  <meta property="og:description" content="Read and write anonymous reviews of apartment buildings in Vancouver. Real tenant experiences on management, pests, noise, rent, and more.">
+  <meta property="og:url" content="https://rentgoblin.com">
+  <meta property="og:image" content="https://rentgoblin.com/images/goblin-logo.png">
+  <meta property="og:site_name" content="Rent Goblin">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Rent Goblin - Find & Review Apartment Buildings">
+  <meta name="twitter:description" content="Read and write anonymous reviews of apartment buildings in Vancouver. Real tenant experiences on management, pests, noise, rent, and more.">
+  <meta name="twitter:image" content="https://rentgoblin.com/images/goblin-logo.png">
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Rent Goblin",
+    "url": "https://rentgoblin.com",
+    "description": "Read and write anonymous reviews of apartment buildings in Vancouver.",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "https://rentgoblin.com/?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --green-primary: #4a7c4e;
+      --green-dark: #3a6340;
+      --green-light: #e8f0e8;
+      --green-lighter: #f4f8f4;
+      --text-dark: #1a1a1a;
+      --text-mid: #555;
+      --text-light: #777;
+      --white: #fff;
+      --border: #ddd;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 4px 24px rgba(0, 0, 0, 0.12);
+      --amber: #f59e0b;
+      --amber-dark: #d97706;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-dark);
+      line-height: 1.6;
+      background: var(--white);
+    }
+
+    a { text-decoration: none; color: inherit; }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 48px;
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 2.02rem;
+      font-weight: 700;
+      color: var(--green-primary);
+    }
+
+    .logo svg { width: 46px; height: 46px; }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav a {
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-mid);
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .nav a:hover {
+      color: var(--green-primary);
+      background: var(--green-light);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 22px;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-outline {
+      background: transparent;
+      border: 1.5px solid var(--green-primary);
+      color: var(--green-primary);
+    }
+
+    .btn-outline:hover { background: var(--green-light); }
+
+    .btn-primary {
+      background: var(--green-primary);
+      color: var(--white);
+    }
+
+    .btn-primary:hover { background: var(--green-dark); }
+
+    .nav .btn { margin-left: 4px; }
+
+    .mobile-menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 8px;
+      color: var(--text-dark);
+    }
+
+    .mobile-menu-btn svg { width: 24px; height: 24px; }
+
+    /* ── Hero ── */
+    .hero {
+      text-align: center;
+      padding: 46px 24px 56px;
+      background: linear-gradient(180deg, var(--green-lighter) 0%, var(--white) 100%);
+    }
+
+    .hero h1 {
+      font-size: 2.75rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 16px;
+      color: var(--text-dark);
+    }
+
+    .hero h1 span { color: var(--green-primary); }
+
+    .hero p {
+      font-size: 1.1rem;
+      color: var(--text-mid);
+      max-width: 520px;
+      margin: 0 auto 36px;
+    }
+
+    /* ── Search ── */
+    .search-bar {
+      display: flex;
+      max-width: 600px;
+      margin: 0 auto;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-bar:focus-within {
+      border-color: var(--green-primary);
+      box-shadow: 0 0 0 3px rgba(74, 124, 78, 0.15);
+    }
+
+    .search-bar input {
+      flex: 1;
+      padding: 14px 24px;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+      background: transparent;
+      color: var(--text-dark);
+    }
+
+    .search-bar input::placeholder { color: var(--text-light); }
+
+    .search-bar button {
+      padding: 14px 28px;
+      background: var(--green-primary);
+      color: var(--white);
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .search-bar button:hover { background: var(--green-dark); }
+
+    /* ── Hero CTA ── */
+    .hero-cta {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-amber {
+      background: var(--amber);
+      color: var(--white);
+      padding: 14px 36px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: 50px;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+    }
+
+    .btn-amber:hover {
+      background: var(--amber-dark);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .hero-cta-sub {
+      font-size: 0.82rem;
+      color: var(--text-light);
+    }
+
+    .social-proof {
+      display: flex;
+      gap: 20px;
+      max-width: 820px;
+      margin: 36px auto 0;
+      padding: 0 24px;
+    }
+
+    .proof-card {
+      flex: 1;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      text-align: left;
+      box-shadow: var(--shadow);
+    }
+
+    .proof-quote {
+      font-size: 0.85rem;
+      color: var(--text-mid);
+      line-height: 1.55;
+      font-style: italic;
+      margin-bottom: 10px;
+    }
+
+    .proof-source {
+      font-size: 0.75rem;
+      color: var(--text-light);
+      font-weight: 600;
+    }
+
+    @media (max-width: 640px) {
+      .social-proof { flex-direction: column; gap: 12px; }
+    }
+
+    /* ── Review Count Banner ── */
+    .review-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green-light);
+      padding: 8px 20px;
+      border-radius: 50px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--green-primary);
+      margin-bottom: 20px;
+    }
+
+    .review-banner svg { flex-shrink: 0; }
+
+    /* ── Floating Action Button ── */
+    .fab {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      height: 50px;
+      padding: 0 22px;
+      border-radius: 50px;
+      background: var(--green-primary);
+      color: var(--white);
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(74, 124, 78, 0.4);
+      z-index: 150;
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+    }
+
+    .fab svg { flex-shrink: 0; }
+
+    .fab:hover {
+      background: var(--green-dark);
+      transform: scale(1.05);
+      box-shadow: 0 6px 24px rgba(74, 124, 78, 0.5);
+    }
+
+    .fab-tooltip {
+      position: absolute;
+      right: 68px;
+      white-space: nowrap;
+      background: var(--text-dark);
+      color: var(--white);
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .fab:hover .fab-tooltip { opacity: 1; }
+
+    /* ── How It Works ── */
+    .how-it-works {
+      text-align: center;
+      padding: 48px 24px;
+      background: var(--white);
+      border-bottom: 1px solid #eee;
+    }
+
+    .how-it-works h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 36px;
+    }
+
+    .steps {
+      display: flex;
+      justify-content: center;
+      gap: 48px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .step {
+      flex: 1;
+      max-width: 220px;
+    }
+
+    .step-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--green-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      color: var(--green-primary);
+    }
+
+    .step-icon svg { width: 26px; height: 26px; }
+
+    .step-num {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    .step h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .step p {
+      font-size: 0.85rem;
+      color: var(--text-mid);
+      line-height: 1.5;
+    }
+
+    /* ── Card Review Link ── */
+    .card-review-link {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--amber);
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+
+    .card-review-link:hover { color: var(--amber-dark); }
+
+    /* ── Quick Review Tag Toggles ── */
+    .tag-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag-toggle {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      border: 1.5px solid var(--border);
+      background: var(--white);
+      color: var(--text-mid);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .tag-toggle:hover {
+      border-color: var(--green-primary);
+      color: var(--green-primary);
+    }
+
+    .tag-toggle.active {
+      background: var(--green-primary);
+      border-color: var(--green-primary);
+      color: var(--white);
+    }
+
+    .tag-toggle.negative.active {
+      background: #b33;
+      border-color: #b33;
+    }
+
+    .tag-toggle.warning.active {
+      background: #8a6900;
+      border-color: #8a6900;
+    }
+
+    /* ── Char Count ── */
+    .char-count {
+      text-align: right;
+      font-size: 0.75rem;
+      color: var(--text-light);
+      margin-top: 4px;
+    }
+
+    .char-count.over { color: #b33; font-weight: 600; }
+
+    /* ── Quick Review Autocomplete ── */
+    .autocomplete-wrap { position: relative; }
+
+    .autocomplete-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 10;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+
+    .autocomplete-list.open { display: block; }
+
+    .autocomplete-item {
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .autocomplete-item:hover { background: var(--green-lighter); }
+
+    .autocomplete-item .ac-addr { font-weight: 600; color: var(--text-dark); }
+    .autocomplete-item .ac-city { font-weight: 400; color: var(--text-light); font-size: 0.8rem; margin-left: 6px; }
+
+    /* ── Filter Bar ── */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 800px;
+      margin: 24px auto 0;
+      padding: 0 24px;
+    }
+
+    .filter-chip {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      border: 1.5px solid var(--border);
+      background: var(--white);
+      color: var(--text-mid);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filter-chip:hover {
+      border-color: var(--green-primary);
+      color: var(--green-primary);
+    }
+
+    .filter-chip.active {
+      background: var(--green-primary);
+      border-color: var(--green-primary);
+      color: var(--white);
+    }
+
+    /* ── Cards Section ── */
+    .section-title {
+      text-align: center;
+      padding: 56px 24px 8px;
+    }
+
+    .section-title h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+    }
+
+    .section-title p {
+      color: var(--text-mid);
+      margin-top: 8px;
+      font-size: 1rem;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      max-width: 1100px;
+      margin: 32px auto 0;
+      padding: 0 48px 64px;
+    }
+
+    .no-results {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 56px 24px;
+    }
+
+    .card {
+      position: relative;
+      background: var(--white);
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .card-img-placeholder {
+      width: 100%;
+      height: 160px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--green-light), #d4e6d5);
+      color: var(--green-primary);
+    }
+
+    .card-map {
+      width: 100%;
+      height: 160px;
+      isolation: isolate;
+      z-index: 0;
+    }
+
+    .cards {
+      isolation: isolate;
+    }
+
+    .card-map .leaflet-control-zoom,
+    .card-map .leaflet-control-attribution {
+      display: none;
+    }
+
+    .card-img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      display: block;
+      background: var(--green-light);
+    }
+
+    .card-body { padding: 18px 20px 20px; }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .card-address {
+      font-size: 0.82rem;
+      color: var(--text-light);
+      margin-top: 2px;
+    }
+
+    .rating {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--green-primary);
+      white-space: nowrap;
+    }
+
+    .rating svg {
+      width: 16px;
+      height: 16px;
+      fill: #f4b740;
+    }
+
+    .rating.low { color: #b33; }
+    .rating.mid { color: #b38a00; }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0;
+    }
+
+    .tag {
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      background: var(--green-light);
+      color: var(--green-primary);
+    }
+
+    .tag.negative {
+      background: #fce8e8;
+      color: #b33;
+    }
+
+    .tag.warning {
+      background: #fff5e0;
+      color: #8a6900;
+    }
+
+    .card-review {
+      font-size: 0.85rem;
+      color: var(--text-mid);
+      line-height: 1.5;
+      border-top: 1px solid #eee;
+      padding-top: 10px;
+      margin-top: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+    }
+
+    .review-count {
+      font-size: 0.8rem;
+      color: var(--text-light);
+    }
+
+    .card-link {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--green-primary);
+    }
+
+    /* ── Favourite Heart ── */
+    .card-fav {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(4px);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    .card-fav:hover {
+      background: rgba(255, 255, 255, 1);
+      transform: scale(1.12);
+    }
+
+    .card-fav svg {
+      width: 18px;
+      height: 18px;
+      stroke: #999;
+      stroke-width: 2;
+      fill: none;
+      transition: fill 0.2s, stroke 0.2s;
+    }
+
+    .card-fav.liked svg {
+      fill: #e8457e;
+      stroke: #e8457e;
+    }
+
+    /* ── Fav Prompt Modal ── */
+    .fav-prompt-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 350;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .fav-prompt-overlay.open { display: flex; }
+
+    .fav-prompt {
+      background: var(--white);
+      border-radius: 16px;
+      max-width: 380px;
+      width: 100%;
+      padding: 40px 32px 32px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      position: relative;
+    }
+
+    .fav-prompt-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1.4rem;
+      color: var(--text-light);
+      line-height: 1;
+      padding: 4px;
+    }
+
+    .fav-prompt-close:hover { color: var(--text-dark); }
+
+    .fav-prompt-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: #fce4ec;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+    }
+
+    .fav-prompt-icon svg {
+      width: 32px;
+      height: 32px;
+      stroke: #e8457e;
+      stroke-width: 1.5;
+      fill: none;
+    }
+
+    .fav-prompt h3 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .fav-prompt p {
+      font-size: 0.92rem;
+      color: var(--text-mid);
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .fav-prompt .btn-signup {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border-radius: 50px;
+      background: var(--green-primary);
+      color: var(--white);
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      margin-bottom: 12px;
+      transition: background 0.2s;
+    }
+
+    .fav-prompt .btn-signup:hover { background: var(--green-dark); }
+
+    .fav-prompt .btn-login {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border-radius: 50px;
+      background: var(--white);
+      color: var(--text-mid);
+      font-size: 0.92rem;
+      font-weight: 500;
+      border: 1.5px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .fav-prompt .btn-login:hover {
+      border-color: var(--text-mid);
+      color: var(--text-dark);
+    }
+
+    /* ── Review Form ── */
+    .review-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 300;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 16px;
+      overflow-y: auto;
+    }
+
+    .review-overlay.open { display: flex; }
+
+    .review-form-modal {
+      background: var(--white);
+      border-radius: 14px;
+      max-width: 580px;
+      width: 100%;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      padding: 32px;
+    }
+
+    .review-form-modal h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .review-form-modal .subtitle {
+      color: var(--text-mid);
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text-dark);
+    }
+
+    .form-group label .optional {
+      font-weight: 400;
+      color: var(--text-light);
+      font-size: 0.8rem;
+    }
+
+    .form-group input[type="text"],
+    .form-group input[type="email"],
+    .form-group input[type="password"],
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.92rem;
+      font-family: inherit;
+      color: var(--text-dark);
+      background: var(--white);
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: var(--green-primary);
+      box-shadow: 0 0 0 3px rgba(74, 124, 78, 0.12);
+    }
+
+    .form-group textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .form-row .form-group { flex: 1; }
+
+    .star-input {
+      display: flex;
+      gap: 4px;
+    }
+
+    .star-input button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 2px;
+      font-size: 1.5rem;
+      color: var(--border);
+      transition: color 0.15s;
+      line-height: 1;
+    }
+
+    .star-input button.active { color: #f4b740; }
+    .star-input button:hover { color: #f4b740; }
+
+    .issue-checklist {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 16px;
+    }
+
+    .issue-checklist label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 400;
+      font-size: 0.85rem;
+      color: var(--text-mid);
+      cursor: pointer;
+      margin-bottom: 0;
+    }
+
+    .issue-checklist input[type="checkbox"] {
+      accent-color: var(--green-primary);
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .account-toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      background: var(--green-lighter);
+      border-radius: var(--radius-sm);
+      margin-bottom: 20px;
+      cursor: pointer;
+      border: none;
+      width: 100%;
+      text-align: left;
+      font-family: inherit;
+    }
+
+    .account-toggle:hover { background: var(--green-light); }
+
+    .account-toggle .toggle-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--green-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--white);
+      flex-shrink: 0;
+    }
+
+    .account-toggle .toggle-text h4 {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 1px;
+    }
+
+    .account-toggle .toggle-text p {
+      font-size: 0.78rem;
+      color: var(--text-light);
+      margin: 0;
+    }
+
+    .account-toggle .toggle-arrow {
+      margin-left: auto;
+      color: var(--text-light);
+      transition: transform 0.2s;
+      font-size: 0.85rem;
+    }
+
+    .account-fields {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.4s ease;
+    }
+
+    .account-fields.open {
+      max-height: 400px;
+      margin-bottom: 20px;
+    }
+
+    .social-btns {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .social-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      border: 1.5px solid var(--border);
+      background: var(--white);
+      color: var(--text-dark);
+      font-family: inherit;
+    }
+
+    .social-btn:hover { background: #f8f8f8; }
+    .social-btn:active { transform: scale(0.97); }
+
+    .social-btn svg { flex-shrink: 0; }
+
+    .social-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--text-light);
+      font-size: 0.8rem;
+    }
+
+    .social-divider::before,
+    .social-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Auth Modal ── */
+    .auth-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 300;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 80px 16px;
+      overflow-y: auto;
+    }
+
+    .auth-overlay.open { display: flex; }
+
+    .auth-modal {
+      background: var(--white);
+      border-radius: 14px;
+      max-width: 420px;
+      width: 100%;
+      padding: 32px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+
+    .auth-modal h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .auth-modal .subtitle {
+      color: var(--text-mid);
+      font-size: 0.88rem;
+      margin-bottom: 24px;
+    }
+
+    .auth-tabs {
+      display: flex;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .auth-tab {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-light);
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      cursor: pointer;
+      transition: color 0.15s;
+      font-family: inherit;
+    }
+
+    .auth-tab:hover { color: var(--text-mid); }
+
+    .auth-tab.active {
+      color: var(--green-primary);
+      border-bottom-color: var(--green-primary);
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid #eee;
+    }
+
+    .review-success {
+      text-align: center;
+      padding: 24px 0;
+    }
+
+    .review-success svg {
+      color: var(--green-primary);
+      margin-bottom: 16px;
+    }
+
+    .review-success h3 {
+      font-size: 1.2rem;
+      margin-bottom: 8px;
+    }
+
+    .review-success p {
+      color: var(--text-mid);
+      font-size: 0.92rem;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 640px) {
+      .review-form-modal { padding: 24px 18px; }
+      .form-row { flex-direction: column; gap: 0; }
+      .issue-checklist { grid-template-columns: 1fr; }
+    }
+
+    /* ── Password Strength ── */
+    .pw-requirements {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      line-height: 1.7;
+    }
+
+    .pw-req {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-light);
+      transition: color 0.15s;
+    }
+
+    .pw-req.met { color: var(--green-primary); }
+    .pw-req.met .pw-icon { background: var(--green-primary); border-color: var(--green-primary); }
+
+    .pw-icon {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+
+    .pw-icon svg {
+      width: 8px;
+      height: 8px;
+      stroke: white;
+      stroke-width: 3;
+      fill: none;
+    }
+
+    .pw-strength-bar {
+      display: flex;
+      gap: 4px;
+      margin-top: 8px;
+    }
+
+    .pw-strength-bar .bar-seg {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      transition: background 0.2s;
+    }
+
+    .pw-strength-label {
+      font-size: 0.75rem;
+      margin-top: 4px;
+      font-weight: 600;
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 200;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 16px;
+      overflow-y: auto;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--white);
+      border-radius: 14px;
+      max-width: 680px;
+      width: 100%;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+
+    .modal-map {
+      width: 100%;
+      height: 220px;
+      border-radius: 14px 14px 0 0;
+    }
+
+    .modal-map-img {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      border-radius: 14px 14px 0 0;
+      display: block;
+    }
+
+    .modal-header {
+      padding: 28px 28px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .modal-header h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .modal-header .modal-city {
+      font-size: 0.88rem;
+      color: var(--text-light);
+      margin-top: 2px;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-light);
+      padding: 4px 8px;
+      border-radius: 6px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover { background: #f0f0f0; }
+
+    .modal-stats {
+      display: flex;
+      gap: 24px;
+      padding: 16px 28px;
+      flex-wrap: wrap;
+    }
+
+    .modal-stat {
+      text-align: center;
+    }
+
+    .modal-stat .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--green-primary);
+    }
+
+    .modal-stat .stat-value.low { color: #b33; }
+    .modal-stat .stat-value.mid { color: #b38a00; }
+
+    .modal-stat .stat-label {
+      font-size: 0.75rem;
+      color: var(--text-light);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-tags {
+      padding: 0 28px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .modal-reviews {
+      padding: 0 28px 28px;
+    }
+
+    .modal-review {
+      padding: 18px 0;
+      border-top: 1px solid #eee;
+    }
+
+    .modal-review:first-child { border-top: none; }
+
+    .modal-review-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .modal-review-tenure {
+      font-size: 0.8rem;
+      color: var(--text-light);
+    }
+
+    .modal-review-rating {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .modal-review-text {
+      font-size: 0.92rem;
+      color: var(--text-mid);
+      line-height: 1.65;
+      white-space: pre-line;
+    }
+
+    .modal-review-issues {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 10px;
+    }
+
+    .modal-cta {
+      text-align: center;
+      padding: 24px 28px 28px;
+      border-top: 1px solid #eee;
+    }
+
+    .modal-cta p {
+      font-size: 0.95rem;
+      color: var(--text-mid);
+      margin-bottom: 12px;
+    }
+
+    /* ── Flag Review ── */
+    .flag-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      color: var(--text-light);
+      cursor: pointer;
+      margin-top: 10px;
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      transition: color 0.15s;
+    }
+
+    .flag-link:hover { color: #b33; }
+    .flag-link svg { width: 12px; height: 12px; }
+
+    .flag-link.flagged {
+      color: #b33;
+      pointer-events: none;
+    }
+
+    .flag-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 400;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .flag-overlay.open { display: flex; }
+
+    .flag-modal {
+      background: var(--white);
+      border-radius: 14px;
+      max-width: 400px;
+      width: 100%;
+      padding: 28px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+
+    .flag-modal h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .flag-modal .flag-sub {
+      font-size: 0.85rem;
+      color: var(--text-mid);
+      margin-bottom: 20px;
+    }
+
+    .flag-reasons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .flag-reason {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      font-family: inherit;
+      font-size: 0.88rem;
+      background: var(--white);
+      color: var(--text-dark);
+    }
+
+    .flag-reason:hover {
+      border-color: var(--green-primary);
+      background: var(--green-lighter);
+    }
+
+    .flag-reason.selected {
+      border-color: var(--green-primary);
+      background: var(--green-lighter);
+    }
+
+    .flag-reason input[type="radio"] {
+      accent-color: var(--green-primary);
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .flag-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    /* ── Features ── */
+    .features {
+      background: var(--green-lighter);
+      padding: 72px 48px;
+    }
+
+    .features-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .features h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .features > .features-inner > p {
+      color: var(--text-mid);
+      margin-bottom: 48px;
+      font-size: 1rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 36px;
+    }
+
+    .feature-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 36px 28px;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s;
+    }
+
+    .feature-card:hover { transform: translateY(-3px); }
+
+    .feature-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--green-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      color: var(--green-primary);
+    }
+
+    .feature-icon svg { width: 26px; height: 26px; }
+
+    .feature-card h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .feature-card p {
+      font-size: 0.92rem;
+      color: var(--text-mid);
+      line-height: 1.55;
+    }
+
+    /* ── FAQ ── */
+    .faq-section {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 64px 24px;
+    }
+
+    .faq-section h2 {
+      text-align: center;
+      font-size: 1.75rem;
+      margin-bottom: 32px;
+    }
+
+    .faq-item { border-bottom: 1px solid var(--border); }
+
+    .faq-q {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 0;
+      background: none;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-dark);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .faq-q:hover { color: var(--green-primary); }
+
+    .faq-arrow {
+      transition: transform 0.25s;
+      font-size: 0.85rem;
+      color: var(--text-light);
+    }
+
+    .faq-item.open .faq-arrow { transform: rotate(180deg); }
+
+    .faq-a {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease, padding 0.3s ease;
+      font-size: 0.92rem;
+      color: var(--text-mid);
+      line-height: 1.6;
+    }
+
+    .faq-item.open .faq-a {
+      max-height: 200px;
+      padding-bottom: 18px;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      padding: 32px 24px;
+      color: var(--text-light);
+      font-size: 0.85rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .cards {
+        grid-template-columns: repeat(2, 1fr);
+        padding: 0 24px 48px;
+      }
+
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .header { padding: 14px 24px; }
+      .steps { gap: 24px; }
+    }
+
+    @media (max-width: 640px) {
+      .header { padding: 12px 16px; }
+
+      .nav {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        background: var(--white);
+        border-bottom: 1px solid var(--border);
+        padding: 16px;
+        gap: 4px;
+        box-shadow: var(--shadow);
+      }
+
+      .nav.open { display: flex; }
+
+      .nav a, .nav .btn {
+        width: 100%;
+        text-align: center;
+        margin: 0;
+      }
+
+      .mobile-menu-btn { display: block; }
+
+      .hero { padding: 48px 16px 40px; }
+      .hero h1 { font-size: 1.85rem; }
+      .hero p { font-size: 1rem; }
+
+      .search-bar {
+        flex-direction: column;
+        border-radius: var(--radius);
+      }
+
+      .search-bar input { padding: 14px 18px; }
+      .search-bar button { border-radius: 0 0 var(--radius) var(--radius); }
+
+      .cards {
+        grid-template-columns: 1fr;
+        padding: 0 16px 48px;
+        gap: 20px;
+      }
+
+      .features { padding: 48px 16px; }
+      .features-grid { grid-template-columns: 1fr; gap: 20px; }
+
+      .steps { flex-direction: column; align-items: center; gap: 24px; }
+      .fab { bottom: 20px; right: 16px; height: 46px; padding: 0 18px; font-size: 0.82rem; }
+
+      .modal-header { padding: 20px 20px 0; }
+      .modal-stats { padding: 16px 20px; }
+      .modal-tags { padding: 0 20px 12px; }
+      .modal-reviews { padding: 0 20px 20px; }
+    }
+    /* ── Loading Spinner ── */
+    .loading-overlay {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 80px 24px;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--green-primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text {
+      font-size: 0.92rem;
+      color: var(--text-mid);
+    }
+
+    /* ── Logged-in User Display ── */
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .user-email {
+      font-size: 0.82rem;
+      color: var(--text-mid);
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--text-dark);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      z-index: 500;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      text-align: center;
+      transition: opacity 0.3s;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <a href="#" class="logo">
+      <img src="images/goblin-logo.png" alt="Rent Goblin" style="width:88px;height:auto">
+      Rent Goblin
+    </a>
+    <button class="mobile-menu-btn" onclick="document.querySelector('.nav').classList.toggle('open')" aria-label="Menu">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+    <nav class="nav">
+      <a href="#features">About</a>
+      <a href="#faq">FAQ</a>
+      <a href="#" onclick="event.preventDefault();openReviewForm()">Leave a Review</a>
+      <div id="authBtns">
+        <button class="btn btn-outline" onclick="openAuth('login')">Log In</button>
+        <button class="btn btn-primary" onclick="openAuth('signup')">Sign Up</button>
+      </div>
+      <div id="userBtns" style="display:none" class="user-info">
+        <span class="user-email" id="userEmail"></span>
+        <button class="btn btn-outline" onclick="logOut()">Log Out</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="review-banner" id="reviewBanner">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+      <span id="bannerText">45+ reviews and counting</span>
+    </div>
+    <h1>Find &amp; Review<br><span>Apartment Buildings</span></h1>
+    <p>Real reviews from real tenants. Search any building to see what it's actually like to live there.</p>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search by address, building name, or city..." aria-label="Search apartments">
+      <button onclick="handleSearch()">Search</button>
+    </div>
+    <div class="hero-cta">
+      <button class="btn btn-amber" onclick="openQuickReview()">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-right:8px"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Share Your Experience
+      </button>
+      <span class="hero-cta-sub">It only takes 30 seconds. No account required.</span>
+    </div>
+    <div class="social-proof">
+      <div class="proof-card">
+        <div class="proof-quote">"Hollyburn Properties building and wonderful concrete building. Property managers were incredible and knew everyone by name."</div>
+        <div class="proof-source">Tenant at 2045 Nelson Street</div>
+      </div>
+      <div class="proof-card">
+        <div class="proof-quote">"Don't do it. The building has problems with both ants and silverfish... my walls shake. Concierge is not helpful at all."</div>
+        <div class="proof-source">Tenant at 938 Smithe St</div>
+      </div>
+      <div class="proof-card">
+        <div class="proof-quote">"Renovated new apartments in 60s building. Concrete build but can still hear thuds from neighbours. Nice living by seawall and beach. Not worth the premium."</div>
+        <div class="proof-source">Tenant at 1275 Pacific Street</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Apartment Cards -->
+  <div class="section-title" id="sectionTitle">
+    <h2>All Reviewed Buildings</h2>
+    <p id="resultCount"></p>
+    <div class="filter-bar" id="filterBar"></div>
+  </div>
+
+  <section class="cards" id="cardGrid"></section>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <!-- Features -->
+  <section class="features" id="features">
+    <div class="features-inner">
+      <h2>Why Rent Goblin?</h2>
+      <p>Apartment hunting shouldn't be a guessing game.</p>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+            </svg>
+          </div>
+          <h3>Anonymous Reviews</h3>
+          <p>Share your honest experience without worrying about your landlord knowing. All reviews are posted anonymously to protect tenants.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </div>
+          <h3>Honest Insights</h3>
+          <p>No paid placements or sponsored listings. Every rating comes from verified tenants who actually lived in the building.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="M21 21l-4.35-4.35"/>
+            </svg>
+          </div>
+          <h3>Search &amp; Discover</h3>
+          <p>Find buildings by address, neighborhood, or name. Filter by rating, tags, and more to find the perfect place to call home.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq-section" id="faq">
+    <h2>Frequently Asked Questions</h2>
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        Is my review really anonymous?
+        <span class="faq-arrow">&#9662;</span>
+      </button>
+      <div class="faq-a">Yes. We never display your name, email, or any identifying information alongside your review. Your privacy is our top priority.</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        How do you verify reviewers?
+        <span class="faq-arrow">&#9662;</span>
+      </button>
+      <div class="faq-a">We don't require an account or proof of tenancy to leave a review — we want to make it as easy as possible for tenants to share their experiences. To keep things honest, we use moderation tools to flag suspicious activity, and anyone in the community can flag a review they believe is inaccurate or inappropriate. Flagged reviews are manually reviewed by our team.</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        Can landlords remove reviews?
+        <span class="faq-arrow">&#9662;</span>
+      </button>
+      <div class="faq-a">No. Landlords cannot remove or edit tenant reviews. They can respond publicly to reviews, but the original review stays as-is.</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" onclick="toggleFaq(this)">
+        Is Rent Goblin free to use?
+        <span class="faq-arrow">&#9662;</span>
+      </button>
+      <div class="faq-a">Absolutely. Searching and reading reviews is free. Creating an account to leave reviews is also free. We'll always keep the core experience free for tenants.</div>
+    </div>
+  </section>
+
+  <!-- Auth Modal -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-modal">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">
+        <h2 id="authTitle">Log In</h2>
+        <button class="modal-close" onclick="closeAuth()">&times;</button>
+      </div>
+      <p class="subtitle" id="authSubtitle">Welcome back! Log in to manage your reviews.</p>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Log In</button>
+        <button class="auth-tab" id="tabSignup" onclick="switchAuthTab('signup')">Sign Up</button>
+      </div>
+
+      <div class="social-btns">
+        <button type="button" class="social-btn" onclick="socialAuth('google')">
+          <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09a7.12 7.12 0 010-4.17V7.07H2.18a11.96 11.96 0 000 9.86l3.66-2.84z" fill="#FBBC05"/><path d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.7 0 3.99 2.47 2.18 6.07l3.66 2.84c.87-2.6 3.3-4.16 6.16-4.16z" fill="#EA4335"/></svg>
+          Continue with Google
+        </button>
+      </div>
+      <div class="social-divider">or</div>
+
+      <form onsubmit="handleAuth(event)">
+        <div class="form-group">
+          <label for="auth-email">Email</label>
+          <input type="email" id="auth-email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-group">
+          <label for="auth-password">Password</label>
+          <input type="password" id="auth-password" placeholder="Your password" required>
+          <div class="pw-strength-bar" id="authStrengthBar" style="display:none">
+            <div class="bar-seg"></div><div class="bar-seg"></div><div class="bar-seg"></div><div class="bar-seg"></div>
+          </div>
+          <div class="pw-strength-label" id="authStrengthLabel" style="display:none"></div>
+          <div class="pw-requirements" id="authPwReqs" style="display:none">
+            <div class="pw-req" data-req="length"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> At least 8 characters</div>
+            <div class="pw-req" data-req="upper"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One uppercase letter</div>
+            <div class="pw-req" data-req="lower"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One lowercase letter</div>
+            <div class="pw-req" data-req="number"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One number</div>
+            <div class="pw-req" data-req="special"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One special character (!@#$...)</div>
+          </div>
+        </div>
+        <div class="form-group" id="authConfirmGroup" style="display:none">
+          <label for="auth-confirm">Confirm Password</label>
+          <input type="password" id="auth-confirm" placeholder="Confirm your password">
+          <div class="pw-req" id="authMatchReq" style="display:none" data-req="match"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> Passwords match</div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%" id="authSubmitBtn">Log In</button>
+      </form>
+
+      <p style="text-align:center;margin-top:16px;font-size:0.82rem;color:var(--text-light)" id="authSwitch">
+        Don't have an account? <a href="#" onclick="event.preventDefault();switchAuthTab('signup')" style="color:var(--green-primary);font-weight:600">Sign up</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Review Form Modal -->
+  <div class="review-overlay" id="reviewOverlay">
+    <div class="review-form-modal" id="reviewFormModal">
+      <div id="reviewFormContent">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <h2>Leave a Review</h2>
+            <p class="subtitle">No account required. Help others find the right home.</p>
+          </div>
+          <button class="modal-close" onclick="closeReviewForm()" style="flex-shrink:0">&times;</button>
+        </div>
+
+        <form id="reviewForm" onsubmit="submitReview(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rf-address">Building Address *</label>
+              <input type="text" id="rf-address" placeholder="e.g. 1275 Pacific Street" required>
+            </div>
+            <div class="form-group">
+              <label for="rf-city">City</label>
+              <input type="text" id="rf-city" placeholder="e.g. Vancouver, BC">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="rf-review">Your Review *</label>
+            <textarea id="rf-review" placeholder="Describe your experience. Helpful details: property manager responsiveness, maintenance quality, noise, pests, renovations, laundry, pros and cons..." required></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Overall Rating</label>
+              <div class="star-input" id="rf-overall-stars"></div>
+            </div>
+            <div class="form-group">
+              <label>Property Manager</label>
+              <div class="star-input" id="rf-pm-stars"></div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rf-movein">Move-in Year <span class="optional">(optional)</span></label>
+              <input type="text" id="rf-movein" placeholder="e.g. 2023">
+            </div>
+            <div class="form-group">
+              <label for="rf-moveout">Move-out Year <span class="optional">(optional)</span></label>
+              <input type="text" id="rf-moveout" placeholder="e.g. 2025">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Issues During Your Tenancy <span class="optional">(check all that apply)</span></label>
+            <div class="issue-checklist" id="rf-issues"></div>
+          </div>
+
+          <button type="button" class="account-toggle" onclick="toggleAccountFields()">
+            <div class="toggle-icon">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <div class="toggle-text">
+              <h4>Create an account (optional)</h4>
+              <p>Edit your reviews later and track your submissions</p>
+            </div>
+            <span class="toggle-arrow" id="accountArrow">&#9662;</span>
+          </button>
+
+          <div class="account-fields" id="accountFields">
+            <div class="social-btns">
+              <button type="button" class="social-btn" onclick="socialAuth('google')">
+                <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09a7.12 7.12 0 010-4.17V7.07H2.18a11.96 11.96 0 000 9.86l3.66-2.84z" fill="#FBBC05"/><path d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.7 0 3.99 2.47 2.18 6.07l3.66 2.84c.87-2.6 3.3-4.16 6.16-4.16z" fill="#EA4335"/></svg>
+                Google
+              </button>
+            </div>
+            <div class="social-divider">or sign up with email</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="rf-email">Email</label>
+                <input type="email" id="rf-email" placeholder="your@email.com">
+              </div>
+              <div class="form-group">
+                <label for="rf-password">Password</label>
+                <input type="password" id="rf-password" placeholder="Create a password">
+                <div class="pw-strength-bar" id="rfStrengthBar" style="display:none">
+                  <div class="bar-seg"></div><div class="bar-seg"></div><div class="bar-seg"></div><div class="bar-seg"></div>
+                </div>
+                <div class="pw-strength-label" id="rfStrengthLabel" style="display:none"></div>
+                <div class="pw-requirements" id="rfPwReqs" style="display:none">
+                  <div class="pw-req" data-req="length"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> At least 8 characters</div>
+                  <div class="pw-req" data-req="upper"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One uppercase letter</div>
+                  <div class="pw-req" data-req="lower"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One lowercase letter</div>
+                  <div class="pw-req" data-req="number"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One number</div>
+                  <div class="pw-req" data-req="special"><span class="pw-icon"><svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg></span> One special character (!@#$...)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" onclick="closeReviewForm()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Submit Review</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Flag Review Modal -->
+  <div class="flag-overlay" id="flagOverlay">
+    <div class="flag-modal">
+      <h3>Report This Review</h3>
+      <p class="flag-sub">Help us keep Rent Goblin helpful and honest. Why are you flagging this review?</p>
+      <div class="flag-reasons" id="flagReasons">
+        <label class="flag-reason"><input type="radio" name="flagReason" value="Spam or advertisement"> Spam or advertisement</label>
+        <label class="flag-reason"><input type="radio" name="flagReason" value="Vulgar or offensive language"> Vulgar or offensive language</label>
+        <label class="flag-reason"><input type="radio" name="flagReason" value="Suspected fake or misleading"> Suspected fake or misleading</label>
+        <label class="flag-reason"><input type="radio" name="flagReason" value="Contains personal information"> Contains personal information</label>
+        <label class="flag-reason"><input type="radio" name="flagReason" value="Wrong building or address"> Wrong building or address</label>
+        <label class="flag-reason"><input type="radio" name="flagReason" value="Other"> Other</label>
+      </div>
+      <div class="flag-actions">
+        <button class="btn btn-outline" onclick="closeFlagModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitFlag()" id="flagSubmitBtn">Submit Report</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fav Prompt Modal -->
+  <div class="fav-prompt-overlay" id="favPromptOverlay">
+    <div class="fav-prompt">
+      <button class="fav-prompt-close" onclick="closeFavPrompt()" aria-label="Close">&times;</button>
+      <div class="fav-prompt-icon">
+        <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+      </div>
+      <h3>Save Your Favourites</h3>
+      <p>Create a free account to save buildings and get notified when new reviews come in.</p>
+      <button class="btn-signup" onclick="closeFavPrompt();openAuth('signup')">Sign Up Free</button>
+      <button class="btn-login" onclick="closeFavPrompt();openAuth('login')">Already have an account? Log In</button>
+    </div>
+  </div>
+
+  <!-- Floating Action Button -->
+  <button class="fab" onclick="openQuickReview()" aria-label="Leave a review">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+    Leave a Review
+  </button>
+
+  <!-- Quick Review Modal -->
+  <div class="review-overlay" id="quickReviewOverlay">
+    <div class="review-form-modal" id="quickReviewModal">
+      <div id="quickReviewContent">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <h2>Share Your Experience</h2>
+            <p class="subtitle">It only takes 30 seconds. Completely anonymous.</p>
+          </div>
+          <button onclick="closeQuickReview()" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--text-light);font-size:1.2rem" aria-label="Close">&times;</button>
+        </div>
+        <form onsubmit="submitQuickReview(event)" id="quickReviewForm">
+          <div class="form-group">
+            <label for="qr-address">Building Address</label>
+            <div class="autocomplete-wrap">
+              <input type="text" id="qr-address" placeholder="Start typing an address..." required autocomplete="off">
+              <div class="autocomplete-list" id="qrAutocomplete"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Overall Rating</label>
+            <div class="star-input" id="qr-stars"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="qr-review">Your Review <span class="optional">(optional)</span></label>
+            <textarea id="qr-review" placeholder="What should future tenants know about this building?" maxlength="500" oninput="updateCharCount()"></textarea>
+            <div class="char-count" id="qrCharCount">0 / 500</div>
+          </div>
+
+          <div class="form-group">
+            <label>Common Issues <span class="optional">(select any that apply)</span></label>
+            <div class="tag-toggles" id="qrTags"></div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="qr-movein">Move-in Year</label>
+              <input type="text" id="qr-movein" placeholder="e.g. 2023" required>
+            </div>
+            <div class="form-group">
+              <label for="qr-moveout">Move-out Year</label>
+              <input type="text" id="qr-moveout" placeholder="e.g. 2025" required>
+            </div>
+          </div>
+
+          <div class="form-actions" style="border-top:none;margin-top:12px;padding-top:0">
+            <button type="button" class="btn btn-outline" onclick="closeQuickReview()">Cancel</button>
+            <button type="submit" class="btn btn-amber" style="border-radius:var(--radius-sm)">Submit Review</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    &copy; 2026 Rent Goblin. All rights reserved.
+  </footer>
+
+  <script>
+    // ── CONFIG ──
+    const GOOGLE_API_KEY = 'AIzaSyABRRNhOSHmsE1nfRse-crqp8MO4q2fM7k';
+
+    // ── SUPABASE CONFIG ──
+    // Paste your Supabase project URL and anon key here
+    const SUPABASE_URL = 'https://yvqcvbrqakzupgckjcnr.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl2cWN2YnJxYWt6dXBnY2tqY25yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEwNDA4MDEsImV4cCI6MjA4NjYxNjgwMX0.NINdwuYNuwsz1hnGEeGsfT12fMkyddBoaSlFqMrWieY';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ── Auth State ──
+    let currentUser = null;
+    let userFavourites = new Set();
+
+    // ── Data (populated from Supabase) ──
+    let buildingCoords = {};
+    let rawReviews = [];
+    let buildings = [];
+    let buildingMap = {}; // id → building DB row
+
+    function getCoords(address) {
+      if (buildingCoords[address]) return buildingCoords[address];
+      const base = address.replace(/\s*\(.*\)/, '').trim();
+      return buildingCoords[base] || null;
+    }
+
+    // ── Load data from Supabase ──
+    async function loadData() {
+      const [bRes, rRes] = await Promise.all([
+        sb.from('buildings').select('*'),
+        sb.from('reviews').select('id, building_id, overall, pm_rating, review_text, move_in, move_out, tags, created_at').eq('hidden', false)
+      ]);
+
+      if (bRes.error) { console.error('buildings:', bRes.error); return; }
+      if (rRes.error) { console.error('reviews:', rRes.error); return; }
+
+      buildingCoords = {};
+      buildingMap = {};
+      for (const b of bRes.data) {
+        if (b.lat && b.lng) buildingCoords[b.address] = { lat: b.lat, lng: b.lng };
+        buildingMap[b.id] = b;
+      }
+
+      rawReviews = rRes.data.map(r => {
+        const b = buildingMap[r.building_id];
+        return {
+          id: r.id,
+          building_id: r.building_id,
+          address: b ? b.address : 'Unknown',
+          city: b ? b.city : '',
+          review: r.review_text,
+          overall: r.overall,
+          pm_rating: r.pm_rating,
+          issues: r.tags || [],
+          move_in: r.move_in || '',
+          move_out: r.move_out || ''
+        };
+      });
+
+      buildings.length = 0;
+      buildings.push(...groupBuildings(rawReviews));
+
+      // Attach DB IDs to grouped buildings
+      for (const b of buildings) {
+        const dbMatch = bRes.data.find(db => db.address === b.address);
+        if (dbMatch) b.id = dbMatch.id;
+      }
+    }
+
+    // ── Load user favourites ──
+    async function loadFavourites() {
+      if (!currentUser) { userFavourites = new Set(); return; }
+      const { data } = await sb.from('favourites')
+        .select('building_id')
+        .eq('user_id', currentUser.id);
+      userFavourites = new Set((data || []).map(f => f.building_id));
+    }
+
+    // ── Group reviews by building ──
+    function normalizeKey(addr) {
+      return addr.toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
+    function groupBuildings(reviews) {
+      const map = {};
+      for (const r of reviews) {
+        const key = normalizeKey(r.address);
+        if (!map[key]) {
+          map[key] = {
+            address: r.address,
+            city: r.city,
+            reviews: []
+          };
+        }
+        map[key].reviews.push(r);
+        if (r.city && !map[key].city) map[key].city = r.city;
+      }
+      return Object.values(map);
+    }
+
+    function avgRating(bldg) {
+      const rated = bldg.reviews.filter(r => r.overall != null);
+      if (!rated.length) return null;
+      return rated.reduce((s, r) => s + r.overall, 0) / rated.length;
+    }
+
+    function avgPmRating(bldg) {
+      const rated = bldg.reviews.filter(r => r.pm_rating != null);
+      if (!rated.length) return null;
+      return rated.reduce((s, r) => s + r.pm_rating, 0) / rated.length;
+    }
+
+    function allIssues(bldg) {
+      const set = new Set();
+      for (const r of bldg.reviews) {
+        for (const i of r.issues) {
+          if (i !== 'None of the above') set.add(i);
+        }
+      }
+      return [...set];
+    }
+
+    function ratingClass(val) {
+      if (val == null) return '';
+      if (val <= 2) return 'low';
+      if (val <= 3) return 'mid';
+      return '';
+    }
+
+    // ── Auto-detect tags from review text ──
+    function detectTags(bldg) {
+      const text = bldg.reviews.map(r => r.review).join(' ').toLowerCase();
+      const issues = allIssues(bldg);
+      const tags = [];
+      const negTags = [];
+
+      if (/responsive|very helpful|amazing|incredible|wonderful|fantastic|loved living|great (building|property)/.test(text)) tags.push('Responsive Mgmt');
+      if (/pet friendly|pets? (are )?allowed|dog friendly|cats? (are )?allowed/.test(text)) tags.push('Pet Friendly');
+      if (/quiet building|no noise issues|well maintained|immaculately maintained/.test(text)) tags.push('Well Maintained');
+      if (/concierge|24\/7/.test(text) && !/not helpful/.test(text)) tags.push('Concierge');
+      if (/great view|incredible.*view|river view|water view|ocean|seawall|beach/.test(text)) tags.push('Great Views');
+      if (/great location|perfect location|walkable/.test(text)) tags.push('Great Location');
+
+      if (issues.some(i => /pest/i.test(i)) || /mice|mouse|bed bug|cockroach|ant invasion|silverfish|pharaoh ant|infestat/i.test(text)) negTags.push('Pest Issues');
+      if (issues.some(i => /mold|moisture/i.test(i)) || /mold|mould|black mold|mildew/.test(text)) negTags.push('Mold Issues');
+      if (issues.some(i => /noise/i.test(i)) || /very noisy|thin walls|terrible soundproof|noise.*constant|walls shake/.test(text)) negTags.push('Noise Issues');
+      if (issues.some(i => /elevator/i.test(i)) || /elevator.*break|no elevator/.test(text)) negTags.push('Elevator Issues');
+      if (issues.some(i => /mail theft/i.test(i)) || /mail theft|packages.*stolen|package theft/.test(text)) negTags.push('Mail Theft');
+      if (issues.some(i => /break.in/i.test(i)) || /break.in/.test(text)) negTags.push('Break-ins');
+      if (issues.some(i => /heating|cooling/i.test(i)) || /no air condition|no ac|extreme.*heat/.test(text)) negTags.push('HVAC Issues');
+
+      return { positive: tags.slice(0, 3), negative: negTags.slice(0, 3) };
+    }
+
+    // ── Star SVG ──
+    const starSVG = '<svg viewBox="0 0 20 20"><path d="M10 1l2.39 4.84 5.34.78-3.87 3.77.91 5.32L10 13.27l-4.77 2.51.91-5.32L2.27 6.62l5.34-.78L10 1z"/></svg>';
+
+    // ── Building icon SVG for cards ──
+    const buildingIcons = [
+      '<svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M3 21V7l6-4 6 4v14M9 21v-6h6v6M15 7l6 4v10h-6"/></svg>',
+      '<svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"/></svg>',
+      '<svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M3 21V10l9-7 9 7v11a1 1 0 01-1 1H4a1 1 0 01-1-1z"/><path d="M9 21v-7h6v7"/></svg>'
+    ];
+
+    // ── Render Cards ──
+    let activeFilter = null;
+
+    function renderCards(query) {
+      const q = (query || '').toLowerCase().trim();
+      const grid = document.getElementById('cardGrid');
+
+      let filtered = buildings;
+
+      if (q) {
+        filtered = buildings.filter(b => {
+          const searchable = (b.address + ' ' + b.city + ' ' + b.reviews.map(r => r.review).join(' ')).toLowerCase();
+          return searchable.includes(q);
+        });
+      }
+
+      if (activeFilter) {
+        filtered = filtered.filter(b => {
+          const issues = allIssues(b);
+          const text = b.reviews.map(r => r.review).join(' ').toLowerCase();
+          if (activeFilter === 'Pest Issues') return issues.some(i => /pest/i.test(i)) || /mice|mouse|bed bug|cockroach|ant|silverfish|infestat/i.test(text);
+          if (activeFilter === 'Mold Issues') return issues.some(i => /mold|moisture/i.test(i)) || /mold|mould|mildew/.test(text);
+          if (activeFilter === 'Noise Issues') return issues.some(i => /noise/i.test(i)) || /noisy|thin walls|soundproof|walls shake/.test(text);
+          if (activeFilter === 'Top Rated') return avgRating(b) !== null && avgRating(b) >= 4;
+          if (activeFilter === 'Elevator Issues') return issues.some(i => /elevator/i.test(i));
+          if (activeFilter === 'PM Issues') return issues.some(i => /poor property manager/i.test(i)) || /unresponsive|hostile|abusive|creep/.test(text);
+          return true;
+        });
+      }
+
+      filtered.sort((a, b) => {
+        const ra = avgRating(a);
+        const rb = avgRating(b);
+        if (ra != null && rb != null) return rb - ra;
+        if (ra != null) return -1;
+        if (rb != null) return 1;
+        return b.reviews.length - a.reviews.length;
+      });
+
+      document.getElementById('resultCount').textContent =
+        filtered.length + ' building' + (filtered.length !== 1 ? 's' : '') + ' \u00B7 ' +
+        filtered.reduce((s, b) => s + b.reviews.length, 0) + ' reviews';
+
+      if (!filtered.length) {
+        const q = document.getElementById('searchInput').value.trim();
+        grid.innerHTML = `<div class="no-results">
+          <svg width="48" height="48" fill="none" stroke="var(--text-light)" stroke-width="1.5" viewBox="0 0 24 24" style="margin-bottom:16px"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6" stroke-linecap="round"/></svg>
+          <h3 style="color:var(--text-dark);font-size:1.15rem;margin-bottom:8px">No reviews yet for "${escHtml(q)}"</h3>
+          <p style="color:var(--text-mid);font-size:0.95rem;max-width:420px;margin:0 auto 20px">Sorry about that! We're growing and don't have reviews for every area yet. If you've lived here, you can help others by sharing your experience.</p>
+          <button class="btn btn-primary" onclick="document.getElementById('searchInput').value='';renderCards('');window.scrollTo({top:0,behavior:'smooth'})">Browse all buildings</button>
+          <button class="btn btn-outline" style="margin-left:8px" onclick="openReviewForm(document.getElementById('searchInput').value.trim())">Leave a review</button>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((bldg, i) => {
+        const rating = avgRating(bldg);
+        const tags = detectTags(bldg);
+        const latestReview = bldg.reviews[bldg.reviews.length - 1];
+        const icon = buildingIcons[i % buildingIcons.length];
+        const rc = ratingClass(rating);
+        const coords = getCoords(bldg.address);
+        const bldgIdx = buildings.indexOf(bldg);
+        const isFav = bldg.id && userFavourites.has(bldg.id);
+
+        let imageHtml;
+        if (GOOGLE_API_KEY && coords) {
+          const svUrl = `https://maps.googleapis.com/maps/api/streetview?size=600x300&location=${coords.lat},${coords.lng}&fov=90&pitch=10&key=${GOOGLE_API_KEY}`;
+          imageHtml = `<img class="card-img" src="${svUrl}" alt="${escHtml(bldg.address)} street view" loading="lazy">`;
+        } else {
+          imageHtml = `<div class="card-img-placeholder">${icon}</div>`;
+        }
+
+        return `
+          <article class="card" onclick="openModal(${bldgIdx})">
+            <button class="card-fav${isFav ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav(this, ${bldg.id || 0})" aria-label="Save to favourites">
+              <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+            </button>
+            ${imageHtml}
+            <div class="card-body">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">${escHtml(bldg.address)}</div>
+                  <div class="card-address">${escHtml(bldg.city || '')}</div>
+                </div>
+                ${rating != null ? `<div class="rating ${rc}">${starSVG} ${rating.toFixed(1)}</div>` : '<div class="rating" style="color:var(--text-light);font-weight:400;font-size:0.78rem">No rating</div>'}
+              </div>
+              <div class="tags">
+                ${tags.positive.map(t => `<span class="tag">${t}</span>`).join('')}
+                ${tags.negative.map(t => `<span class="tag negative">${t}</span>`).join('')}
+              </div>
+              <div class="card-review">${escHtml(latestReview.review)}</div>
+              <div class="card-footer">
+                <span class="review-count">${bldg.reviews.length} review${bldg.reviews.length > 1 ? 's' : ''}</span>
+                <span style="display:flex;align-items:center;gap:12px">
+                  <span class="card-review-link" onclick="event.stopPropagation();openQuickReview(buildings[${bldgIdx}].address)">+ Review</span>
+                  <span class="card-link">Read more &rarr;</span>
+                </span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function escHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    // ── Favourites ──
+    async function toggleFav(btn, buildingId) {
+      if (!currentUser) {
+        openFavPrompt();
+        return;
+      }
+      if (!buildingId) return;
+
+      if (btn.classList.contains('liked')) {
+        btn.classList.remove('liked');
+        userFavourites.delete(buildingId);
+        await sb.from('favourites').delete()
+          .match({ user_id: currentUser.id, building_id: buildingId });
+      } else {
+        btn.classList.add('liked');
+        userFavourites.add(buildingId);
+        await sb.from('favourites').insert({
+          user_id: currentUser.id,
+          building_id: buildingId
+        });
+      }
+    }
+
+    function openFavPrompt() {
+      document.getElementById('favPromptOverlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeFavPrompt() {
+      document.getElementById('favPromptOverlay').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('favPromptOverlay').addEventListener('click', function(e) {
+      if (e.target === this) closeFavPrompt();
+    });
+
+    // ── Modal ──
+    let modalMap = null;
+
+    function openModal(idx) {
+      const bldg = buildings[idx];
+      const rating = avgRating(bldg);
+      const pmRating = avgPmRating(bldg);
+      const issues = allIssues(bldg);
+      const tags = detectTags(bldg);
+      const rc = ratingClass(rating);
+      const prc = ratingClass(pmRating);
+      const coords = getCoords(bldg.address);
+
+      let modalImageHtml = '';
+      if (GOOGLE_API_KEY && coords) {
+        const svUrl = `https://maps.googleapis.com/maps/api/streetview?size=800x400&location=${coords.lat},${coords.lng}&fov=90&pitch=10&key=${GOOGLE_API_KEY}`;
+        modalImageHtml = `<img class="modal-map-img" src="${svUrl}" alt="${escHtml(bldg.address)} street view">`;
+      }
+
+      const modal = document.getElementById('modal');
+      modal.innerHTML = `
+        <div style="position:relative">
+          ${modalImageHtml}
+          <button class="modal-close" onclick="closeModal()" style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.9);border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;z-index:10">&times;</button>
+        </div>
+        <div class="modal-header">
+          <div>
+            <h2>${escHtml(bldg.address)}</h2>
+            <div class="modal-city">${escHtml(bldg.city || '')}</div>
+          </div>
+        </div>
+        <div class="modal-stats">
+          ${rating != null ? `<div class="modal-stat"><div class="stat-value ${rc}">${rating.toFixed(1)}/5</div><div class="stat-label">Overall</div></div>` : ''}
+          ${pmRating != null ? `<div class="modal-stat"><div class="stat-value ${prc}">${pmRating.toFixed(1)}/5</div><div class="stat-label">Property Mgr</div></div>` : ''}
+          <div class="modal-stat"><div class="stat-value">${bldg.reviews.length}</div><div class="stat-label">Review${bldg.reviews.length > 1 ? 's' : ''}</div></div>
+        </div>
+        <div class="modal-tags">
+          ${tags.positive.map(t => `<span class="tag">${t}</span>`).join('')}
+          ${tags.negative.map(t => `<span class="tag negative">${t}</span>`).join('')}
+        </div>
+        <div class="modal-reviews">
+          ${bldg.reviews.map((r, ri) => {
+            const tenure = [r.move_in, r.move_out].filter(Boolean).join(' \u2013 ');
+            const reviewId = r.id || 0;
+            return `
+              <div class="modal-review">
+                <div class="modal-review-header">
+                  <span class="modal-review-tenure">${tenure ? 'Tenant: ' + escHtml(tenure) : ''}</span>
+                  <span class="modal-review-rating">
+                    ${r.overall != null ? starSVG + ' ' + r.overall + '/5' : ''}
+                  </span>
+                </div>
+                <div class="modal-review-text">${escHtml(r.review)}</div>
+                ${r.issues.length && r.issues[0] !== 'None of the above' ? `
+                  <div class="modal-review-issues">
+                    ${r.issues.map(i => `<span class="tag negative">${escHtml(i)}</span>`).join('')}
+                  </div>
+                ` : ''}
+                <button class="flag-link" data-review-id="${reviewId}" onclick="event.stopPropagation();openFlagModal(${reviewId})">
+                  <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                  Flag this review
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="modal-cta">
+          <p>Lived at <strong>${escHtml(bldg.address)}</strong>?</p>
+          <button class="btn btn-amber" style="border-radius:var(--radius-sm)" onclick="closeModal();openQuickReview('${escHtml(bldg.address).replace(/'/g, "\\'")}')">Share Your Experience</button>
+        </div>
+        ${coords ? `
+          <div style="padding:0 28px 28px">
+            <p style="font-size:0.85rem;font-weight:600;color:var(--text-dark);margin-bottom:10px">Location</p>
+            <div class="modal-map" id="modal-map" style="border-radius:var(--radius);overflow:hidden"></div>
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('modalOverlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+
+      if (coords) {
+        setTimeout(() => {
+          const el = document.getElementById('modal-map');
+          if (!el) return;
+          if (modalMap) { modalMap.remove(); modalMap = null; }
+          modalMap = L.map(el, {
+            zoomControl: true,
+            attributionControl: false,
+            scrollWheelZoom: false
+          }).setView([coords.lat, coords.lng], 16);
+
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19
+          }).addTo(modalMap);
+
+          L.marker([coords.lat, coords.lng], {
+            icon: L.divIcon({
+              className: '',
+              html: '<div style="width:14px;height:14px;background:#4a7c4e;border:2.5px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.3)"></div>',
+              iconSize: [14, 14],
+              iconAnchor: [7, 7]
+            })
+          }).addTo(modalMap);
+        }, 50);
+      }
+    }
+
+    function closeModal() {
+      if (modalMap) { modalMap.remove(); modalMap = null; }
+      document.getElementById('modalOverlay').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('modalOverlay').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // ── Search ──
+    function handleSearch() {
+      const q = document.getElementById('searchInput').value;
+      renderCards(q);
+      document.getElementById('sectionTitle').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    document.getElementById('searchInput').addEventListener('input', function() {
+      renderCards(this.value);
+    });
+
+    document.getElementById('searchInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') handleSearch();
+    });
+
+    // ── Filter Chips ──
+    const filters = ['Top Rated', 'Pest Issues', 'Noise Issues', 'Mold Issues', 'PM Issues', 'Elevator Issues'];
+
+    function renderFilters() {
+      document.getElementById('filterBar').innerHTML = filters.map(f =>
+        `<button class="filter-chip${activeFilter === f ? ' active' : ''}" onclick="toggleFilter('${f}')">${f}</button>`
+      ).join('');
+    }
+
+    function toggleFilter(f) {
+      activeFilter = activeFilter === f ? null : f;
+      renderFilters();
+      renderCards(document.getElementById('searchInput').value);
+    }
+
+    // ── FAQ ──
+    function toggleFaq(btn) {
+      btn.parentElement.classList.toggle('open');
+    }
+
+    // ── Mobile menu ──
+    document.querySelectorAll('.nav a, .nav .btn').forEach(function(el) {
+      el.addEventListener('click', function() {
+        document.querySelector('.nav').classList.remove('open');
+      });
+    });
+
+    // ── Auth Modal ──
+    let authMode = 'login';
+
+    function openAuth(mode) {
+      authMode = mode || 'login';
+      switchAuthTab(authMode);
+      document.getElementById('authOverlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeAuth() {
+      document.getElementById('authOverlay').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('authOverlay').addEventListener('click', function(e) {
+      if (e.target === this) closeAuth();
+    });
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      const isLogin = mode === 'login';
+      document.getElementById('tabLogin').classList.toggle('active', isLogin);
+      document.getElementById('tabSignup').classList.toggle('active', !isLogin);
+      document.getElementById('authTitle').textContent = isLogin ? 'Log In' : 'Sign Up';
+      document.getElementById('authSubtitle').textContent = isLogin
+        ? 'Welcome back! Log in to manage your reviews.'
+        : 'Create an account to edit and track your reviews.';
+      document.getElementById('authConfirmGroup').style.display = isLogin ? 'none' : '';
+      document.getElementById('authSubmitBtn').textContent = isLogin ? 'Log In' : 'Create Account';
+      document.getElementById('authPwReqs').style.display = 'none';
+      document.getElementById('authStrengthBar').style.display = 'none';
+      document.getElementById('authStrengthLabel').style.display = 'none';
+      document.getElementById('authMatchReq').style.display = 'none';
+      document.getElementById('auth-password').value = '';
+      document.getElementById('auth-confirm').value = '';
+      document.getElementById('authSwitch').innerHTML = isLogin
+        ? 'Don\'t have an account? <a href="#" onclick="event.preventDefault();switchAuthTab(\'signup\')" style="color:var(--green-primary);font-weight:600">Sign up</a>'
+        : 'Already have an account? <a href="#" onclick="event.preventDefault();switchAuthTab(\'login\')" style="color:var(--green-primary);font-weight:600">Log in</a>';
+    }
+
+    // ── Password Strength Validation ──
+    function checkPassword(pw) {
+      return {
+        length: pw.length >= 8,
+        upper: /[A-Z]/.test(pw),
+        lower: /[a-z]/.test(pw),
+        number: /[0-9]/.test(pw),
+        special: /[^A-Za-z0-9]/.test(pw)
+      };
+    }
+
+    function getStrength(checks) {
+      const passed = Object.values(checks).filter(Boolean).length;
+      if (passed <= 1) return { level: 0, label: 'Weak', color: '#e74c3c' };
+      if (passed <= 2) return { level: 1, label: 'Weak', color: '#e74c3c' };
+      if (passed <= 3) return { level: 2, label: 'Fair', color: '#f39c12' };
+      if (passed <= 4) return { level: 3, label: 'Strong', color: '#4a7c4e' };
+      return { level: 4, label: 'Very Strong', color: '#2d5a30' };
+    }
+
+    function updatePwUI(pw, reqsId, barId, labelId) {
+      const reqs = document.getElementById(reqsId);
+      const bar = document.getElementById(barId);
+      const label = document.getElementById(labelId);
+      const show = pw.length > 0;
+      reqs.style.display = show ? '' : 'none';
+      bar.style.display = show ? '' : 'none';
+      label.style.display = show ? '' : 'none';
+      if (!show) return { allMet: false };
+
+      const checks = checkPassword(pw);
+      reqs.querySelectorAll('.pw-req').forEach(el => {
+        const req = el.dataset.req;
+        el.classList.toggle('met', checks[req]);
+      });
+      const strength = getStrength(checks);
+      bar.querySelectorAll('.bar-seg').forEach((seg, i) => {
+        seg.style.background = i < strength.level ? strength.color : '';
+      });
+      label.textContent = strength.label;
+      label.style.color = strength.color;
+      return { allMet: Object.values(checks).every(Boolean) };
+    }
+
+    // Auth modal password listeners
+    document.getElementById('auth-password').addEventListener('input', function() {
+      updatePwUI(this.value, 'authPwReqs', 'authStrengthBar', 'authStrengthLabel');
+      const confirm = document.getElementById('auth-confirm');
+      if (confirm.value) updateMatchUI(this.value, confirm.value, 'authMatchReq');
+    });
+
+    document.getElementById('auth-confirm').addEventListener('input', function() {
+      const pw = document.getElementById('auth-password').value;
+      updateMatchUI(pw, this.value, 'authMatchReq');
+    });
+
+    function updateMatchUI(pw, confirm, matchId) {
+      const el = document.getElementById(matchId);
+      el.style.display = confirm.length > 0 ? '' : 'none';
+      el.classList.toggle('met', pw === confirm && confirm.length > 0);
+    }
+
+    // Review form password listener
+    document.getElementById('rf-password').addEventListener('input', function() {
+      updatePwUI(this.value, 'rfPwReqs', 'rfStrengthBar', 'rfStrengthLabel');
+    });
+
+    // ── Real Supabase Auth ──
+    async function handleAuth(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const pw = document.getElementById('auth-password').value;
+      if (!email) return;
+
+      const submitBtn = document.getElementById('authSubmitBtn');
+      submitBtn.disabled = true;
+
+      if (authMode === 'signup') {
+        submitBtn.textContent = 'Creating account...';
+        const checks = checkPassword(pw);
+        if (!Object.values(checks).every(Boolean)) {
+          updatePwUI(pw, 'authPwReqs', 'authStrengthBar', 'authStrengthLabel');
+          document.getElementById('auth-password').focus();
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Create Account';
+          return;
+        }
+        const confirm = document.getElementById('auth-confirm').value;
+        if (pw !== confirm) {
+          updateMatchUI(pw, confirm, 'authMatchReq');
+          document.getElementById('auth-confirm').focus();
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Create Account';
+          return;
+        }
+        const { error } = await sb.auth.signUp({ email, password: pw });
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create Account';
+        if (error) {
+          alert('Sign up failed: ' + error.message);
+          return;
+        }
+        closeAuth();
+        showToast('Check your email to confirm your account!');
+      } else {
+        submitBtn.textContent = 'Logging in...';
+        const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Log In';
+        if (error) {
+          alert('Login failed: ' + error.message);
+          return;
+        }
+        closeAuth();
+      }
+    }
+
+    async function socialAuth(provider) {
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: provider,
+        options: { redirectTo: window.location.origin }
+      });
+      if (error) alert('OAuth error: ' + error.message);
+    }
+
+    async function logOut() {
+      await sb.auth.signOut();
+      currentUser = null;
+      userFavourites = new Set();
+      updateAuthUI();
+      renderCards(document.getElementById('searchInput').value);
+    }
+
+    function updateAuthUI() {
+      const authBtns = document.getElementById('authBtns');
+      const userBtns = document.getElementById('userBtns');
+      if (currentUser) {
+        authBtns.style.display = 'none';
+        userBtns.style.display = '';
+        document.getElementById('userEmail').textContent = currentUser.email;
+      } else {
+        authBtns.style.display = '';
+        userBtns.style.display = 'none';
+      }
+    }
+
+    // ── Review Form ──
+    const issueOptions = [
+      'Poor property manager responsiveness',
+      'Poor maintenance quality',
+      'Noise issues',
+      'Pest infestations (other than silverfish)',
+      'Mold or moisture issues',
+      'Elevator issues',
+      'Heating / cooling problems',
+      'Mail Theft',
+      'Break-ins (parking, storage, common areas)',
+      'Renovictions / pressure to move'
+    ];
+
+    let rfOverallRating = 0;
+    let rfPmRating = 0;
+
+    function renderStarInput(containerId, valueSetter) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const currentVal = containerId === 'rf-overall-stars' ? rfOverallRating : rfPmRating;
+      for (let i = 1; i <= 5; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '\u2605';
+        btn.className = i <= currentVal ? 'active' : '';
+        btn.onclick = () => { valueSetter(i); };
+        container.appendChild(btn);
+      }
+    }
+
+    function setOverallRating(v) {
+      rfOverallRating = v;
+      renderStarInput('rf-overall-stars', setOverallRating);
+    }
+
+    function setPmRating(v) {
+      rfPmRating = v;
+      renderStarInput('rf-pm-stars', setPmRating);
+    }
+
+    function renderIssueChecklist() {
+      document.getElementById('rf-issues').innerHTML = issueOptions.map((issue, i) =>
+        `<label><input type="checkbox" name="issue" value="${escHtml(issue)}"> ${escHtml(issue)}</label>`
+      ).join('');
+    }
+
+    function openReviewForm(prefillAddress) {
+      rfOverallRating = 0;
+      rfPmRating = 0;
+      document.getElementById('reviewForm').reset();
+      renderStarInput('rf-overall-stars', setOverallRating);
+      renderStarInput('rf-pm-stars', setPmRating);
+      renderIssueChecklist();
+
+      document.getElementById('accountFields').classList.remove('open');
+      document.getElementById('accountArrow').style.transform = '';
+      document.getElementById('rfPwReqs').style.display = 'none';
+      document.getElementById('rfStrengthBar').style.display = 'none';
+      document.getElementById('rfStrengthLabel').style.display = 'none';
+
+      document.getElementById('reviewFormContent').querySelector('form').style.display = '';
+      const successEl = document.getElementById('reviewFormContent').querySelector('.review-success');
+      if (successEl) successEl.remove();
+
+      if (prefillAddress) {
+        document.getElementById('rf-address').value = prefillAddress;
+      }
+
+      document.getElementById('reviewOverlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeReviewForm() {
+      document.getElementById('reviewOverlay').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('reviewOverlay').addEventListener('click', function(e) {
+      if (e.target === this) closeReviewForm();
+    });
+
+    function toggleAccountFields() {
+      const fields = document.getElementById('accountFields');
+      const arrow = document.getElementById('accountArrow');
+      fields.classList.toggle('open');
+      arrow.style.transform = fields.classList.contains('open') ? 'rotate(180deg)' : '';
+    }
+
+    async function submitReview(e) {
+      e.preventDefault();
+
+      const address = document.getElementById('rf-address').value.trim();
+      const city = document.getElementById('rf-city').value.trim();
+      const review = document.getElementById('rf-review').value.trim();
+      const moveIn = document.getElementById('rf-movein').value.trim();
+      const moveOut = document.getElementById('rf-moveout').value.trim();
+      const checkedIssues = [...document.querySelectorAll('#rf-issues input:checked')].map(cb => cb.value);
+
+      if (!address || !review) return;
+
+      // Check password strength if account section is open
+      const rfPw = document.getElementById('rf-password').value;
+      if (document.getElementById('accountFields').classList.contains('open') && rfPw) {
+        const checks = checkPassword(rfPw);
+        if (!Object.values(checks).every(Boolean)) {
+          updatePwUI(rfPw, 'rfPwReqs', 'rfStrengthBar', 'rfStrengthLabel');
+          document.getElementById('rf-password').focus();
+          return;
+        }
+      }
+
+      // Find or create building
+      const existingMatch = findBestMatch(address);
+      const finalAddress = existingMatch ? existingMatch.address : address;
+      let buildingId;
+
+      if (existingMatch && existingMatch.id) {
+        buildingId = existingMatch.id;
+      } else {
+        const geo = await geocodeAddress(finalAddress);
+        const { data: newB, error: bErr } = await sb.from('buildings').insert({
+          address: finalAddress,
+          city: city || geo?.city || 'Vancouver, BC',
+          lat: geo ? geo.lat : null,
+          lng: geo ? geo.lng : null
+        }).select().single();
+        if (bErr) { alert('Error saving building: ' + bErr.message); return; }
+        buildingId = newB.id;
+      }
+
+      // Insert review
+      const { error: rErr } = await sb.from('reviews').insert({
+        building_id: buildingId,
+        user_id: currentUser ? currentUser.id : null,
+        overall: rfOverallRating || null,
+        pm_rating: rfPmRating || null,
+        review_text: review,
+        move_in: moveIn,
+        move_out: moveOut,
+        tags: checkedIssues
+      });
+
+      if (rErr) { alert('Error saving review: ' + rErr.message); return; }
+
+      // If creating account at the same time
+      if (document.getElementById('accountFields').classList.contains('open') && rfPw && !currentUser) {
+        const rfEmail = document.getElementById('rf-email').value.trim();
+        if (rfEmail && rfPw) {
+          await sb.auth.signUp({ email: rfEmail, password: rfPw });
+        }
+      }
+
+      // Reload data
+      await loadData();
+
+      // Show success
+      document.getElementById('reviewForm').style.display = 'none';
+      const successHtml = document.createElement('div');
+      successHtml.className = 'review-success';
+      successHtml.innerHTML = `
+        <svg width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12l2.5 2.5L16 9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Review Submitted!</h3>
+        <p>Thanks for helping the community. Your anonymous review for <strong>${escHtml(finalAddress)}</strong> is now live.</p>
+        <button class="btn btn-primary" onclick="closeReviewForm();renderCards(document.getElementById('searchInput').value)">View Buildings</button>
+      `;
+      document.getElementById('reviewFormContent').appendChild(successHtml);
+      renderCards(document.getElementById('searchInput').value);
+      updateBanner();
+    }
+
+    // ── Flag Reviews ──
+    let currentFlagReviewId = 0;
+
+    function openFlagModal(reviewId) {
+      currentFlagReviewId = reviewId;
+      document.querySelectorAll('#flagReasons input[type="radio"]').forEach(r => r.checked = false);
+      document.querySelectorAll('#flagReasons .flag-reason').forEach(r => r.classList.remove('selected'));
+      document.getElementById('flagOverlay').classList.add('open');
+    }
+
+    function closeFlagModal() {
+      document.getElementById('flagOverlay').classList.remove('open');
+      currentFlagReviewId = 0;
+    }
+
+    document.getElementById('flagOverlay').addEventListener('click', function(e) {
+      if (e.target === this) closeFlagModal();
+    });
+
+    document.querySelectorAll('#flagReasons .flag-reason').forEach(label => {
+      label.addEventListener('click', function() {
+        document.querySelectorAll('#flagReasons .flag-reason').forEach(r => r.classList.remove('selected'));
+        this.classList.add('selected');
+      });
+    });
+
+    async function submitFlag() {
+      const selected = document.querySelector('#flagReasons input[type="radio"]:checked');
+      if (!selected || !currentFlagReviewId) return;
+
+      const { error } = await sb.from('flags').insert({
+        review_id: currentFlagReviewId,
+        reporter_id: currentUser ? currentUser.id : null,
+        reason: selected.value
+      });
+
+      if (error) { alert('Error submitting flag: ' + error.message); return; }
+
+      closeFlagModal();
+
+      // Update UI
+      const btn = document.querySelector(`[data-review-id="${currentFlagReviewId}"]`);
+      if (btn) {
+        btn.classList.add('flagged');
+        btn.innerHTML = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> Flagged';
+      }
+
+      showToast('Thank you. This review has been flagged for our team to review.');
+    }
+
+    // ── Admin: Flagged Reviews Queue ──
+    async function showFlagQueue() {
+      const { data: flags, error } = await sb.from('flags')
+        .select('*, reviews(review_text, building_id)')
+        .order('created_at', { ascending: false });
+
+      if (error) { alert('Cannot load flags: ' + error.message); return; }
+
+      const overlay = document.createElement('div');
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:500;display:flex;justify-content:center;align-items:flex-start;padding:40px 16px;overflow-y:auto';
+      overlay.onclick = function(e) { if (e.target === this) { this.remove(); document.body.style.overflow = ''; } };
+
+      const panel = document.createElement('div');
+      panel.style.cssText = 'background:#fff;border-radius:14px;max-width:700px;width:100%;padding:32px;box-shadow:0 20px 60px rgba(0,0,0,0.2)';
+
+      if (!flags || !flags.length) {
+        panel.innerHTML = '<h2 style="margin-bottom:8px">Flagged Reviews Queue</h2><p style="color:#777">No flagged reviews. All clear!</p><button class="btn btn-outline" style="margin-top:20px" onclick="this.closest(\'div[style]\').parentElement.remove();document.body.style.overflow=\'\'">Close</button>';
+      } else {
+        let html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px"><h2>Flagged Reviews Queue</h2><span style="color:#777;font-size:0.88rem">' + flags.length + ' flagged</span></div>';
+        flags.forEach((f) => {
+          const fullText = f.reviews ? f.reviews.review_text : '';
+          const isLong = fullText.length > 200;
+          const truncated = isLong ? fullText.substring(0, 200) + '...' : fullText;
+          const reviewDisplay = f.reviews ? (isLong
+            ? '<span class="flag-text-short">' + escHtml(truncated) + ' <a href="#" style="color:#4361ee;font-size:0.82rem" onclick="event.preventDefault();this.parentElement.style.display=\'none\';this.parentElement.nextElementSibling.style.display=\'inline\'">Show more</a></span><span class="flag-text-full" style="display:none">' + escHtml(fullText) + ' <a href="#" style="color:#4361ee;font-size:0.82rem" onclick="event.preventDefault();this.parentElement.style.display=\'none\';this.parentElement.previousElementSibling.style.display=\'inline\'">Show less</a></span>'
+            : escHtml(fullText))
+            : 'Review not found';
+          const bldg = f.reviews ? buildingMap[f.reviews.building_id] : null;
+          const addr = bldg ? bldg.address : 'Unknown';
+          const reviewId = f.reviews ? f.review_id : null;
+          html += '<div style="border:1px solid #eee;border-radius:8px;padding:16px;margin-bottom:12px" data-flag-id="' + f.id + '">';
+          html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px"><strong>' + escHtml(addr) + '</strong><span style="font-size:0.75rem;color:#777">' + new Date(f.created_at).toLocaleDateString() + '</span></div>';
+          html += '<div style="font-size:0.88rem;color:#555;margin-bottom:8px">' + reviewDisplay + '</div>';
+          html += '<div style="display:flex;justify-content:space-between;align-items:center"><span class="tag negative" style="font-size:0.75rem">' + escHtml(f.reason) + '</span>';
+          html += '<div style="display:flex;gap:8px">';
+          html += '<button class="btn btn-outline" style="font-size:0.75rem;padding:4px 12px" onclick="dismissFlag(' + f.id + ', this)">Dismiss</button>';
+          html += '<button class="btn btn-primary" style="font-size:0.75rem;padding:4px 12px;background:#e74c3c;border-color:#e74c3c" onclick="archiveReview(' + reviewId + ', ' + f.id + ', this)">Archive</button>';
+          html += '</div></div>';
+          html += '</div>';
+        });
+        html += '<div style="display:flex;gap:10px;margin-top:20px"><button class="btn btn-outline" onclick="this.closest(\'div[style]\').parentElement.remove();document.body.style.overflow=\'\'">Close</button><button class="btn btn-primary" style="font-size:0.85rem" onclick="clearAllFlags(this)">Dismiss All</button></div>';
+        panel.innerHTML = html;
+      }
+
+      overlay.appendChild(panel);
+      document.body.appendChild(overlay);
+      document.body.style.overflow = 'hidden';
+    }
+
+    async function dismissFlag(flagId, btn) {
+      await sb.from('flags').delete().eq('id', flagId);
+      const card = btn.closest('div[data-flag-id]');
+      if (card) {
+        card.style.opacity = '0';
+        card.style.transition = 'opacity 0.2s';
+        setTimeout(() => card.remove(), 200);
+      }
+    }
+
+    async function archiveReview(reviewId, flagId, btn) {
+      const { error } = await sb.from('reviews').update({ hidden: true }).eq('id', reviewId);
+      if (error) { alert('Failed to archive review: ' + error.message); return; }
+      await sb.from('flags').delete().eq('id', flagId);
+      const card = btn.closest('div[data-flag-id]');
+      if (card) {
+        card.style.opacity = '0';
+        card.style.transition = 'opacity 0.2s';
+        setTimeout(() => card.remove(), 200);
+      }
+    }
+
+    async function clearAllFlags(btn) {
+      await sb.from('flags').delete().neq('id', 0);
+      const panel = btn.closest('div[style*="background:#fff"]');
+      panel.innerHTML = '<h2 style="margin-bottom:8px">Flagged Reviews Queue</h2><p style="color:#777">No flagged reviews. All clear!</p><button class="btn btn-outline" style="margin-top:20px" onclick="this.closest(\'div[style]\').parentElement.remove();document.body.style.overflow=\'\'">Close</button>';
+    }
+
+    // Flag queue is triggered from init() after auth is established
+
+    // ── Quick Review Modal ──
+    const qrTagOptions = [
+      { label: 'Pest Issues', type: 'negative' },
+      { label: 'Noise Issues', type: 'negative' },
+      { label: 'Mold Issues', type: 'negative' },
+      { label: 'PM Issues', type: 'negative' },
+      { label: 'Elevator Issues', type: 'warning' },
+      { label: 'Responsive Mgmt', type: 'positive' },
+      { label: 'Pet Friendly', type: 'positive' },
+      { label: 'Well Maintained', type: 'positive' }
+    ];
+    let qrRating = 0;
+    let qrSelectedTags = [];
+
+    function renderQrStars() {
+      const container = document.getElementById('qr-stars');
+      container.innerHTML = '';
+      for (let i = 1; i <= 5; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '\u2605';
+        btn.className = i <= qrRating ? 'active' : '';
+        btn.onclick = () => { qrRating = i; renderQrStars(); };
+        container.appendChild(btn);
+      }
+    }
+
+    function renderQrTags() {
+      document.getElementById('qrTags').innerHTML = qrTagOptions.map(t => {
+        const cls = qrSelectedTags.includes(t.label) ? 'active' : '';
+        const typeClass = t.type === 'negative' ? 'negative' : t.type === 'warning' ? 'warning' : '';
+        return `<button type="button" class="tag-toggle ${typeClass} ${cls}" onclick="toggleQrTag('${t.label}')">${t.label}</button>`;
+      }).join('');
+    }
+
+    function toggleQrTag(label) {
+      const idx = qrSelectedTags.indexOf(label);
+      if (idx > -1) qrSelectedTags.splice(idx, 1);
+      else qrSelectedTags.push(label);
+      renderQrTags();
+    }
+
+    function updateCharCount() {
+      const ta = document.getElementById('qr-review');
+      const el = document.getElementById('qrCharCount');
+      el.textContent = ta.value.length + ' / 500';
+      el.classList.toggle('over', ta.value.length >= 500);
+    }
+
+    // Autocomplete with fuzzy matching
+    const allAddresses = [];
+    function buildAddressList() {
+      allAddresses.length = 0;
+      buildings.forEach(b => {
+        allAddresses.push({ address: b.address, city: b.city });
+      });
+    }
+
+    function fuzzyScore(query, target) {
+      const q = query.toLowerCase();
+      const t = target.toLowerCase();
+      if (t.includes(q)) return 100;
+      const qWords = q.split(/\s+/).filter(Boolean);
+      const tWords = t.split(/\s+/).filter(Boolean);
+      let score = 0;
+      for (const qw of qWords) {
+        let bestWord = 0;
+        for (const tw of tWords) {
+          if (tw.includes(qw) || qw.includes(tw)) { bestWord = Math.max(bestWord, 80); }
+          else {
+            const d = levenshtein(qw, tw);
+            const maxLen = Math.max(qw.length, tw.length);
+            if (maxLen > 0 && d <= Math.ceil(maxLen * 0.35)) {
+              bestWord = Math.max(bestWord, 60 - d * 10);
+            }
+          }
+        }
+        score += bestWord;
+      }
+      return qWords.length ? score / qWords.length : 0;
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++)
+        for (let j = 1; j <= n; j++)
+          dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+      return dp[m][n];
+    }
+
+    let qrDebounce = null;
+    document.getElementById('qr-address').addEventListener('input', function() {
+      clearTimeout(qrDebounce);
+      const input = this;
+      qrDebounce = setTimeout(() => {
+        const q = input.value.trim();
+        const list = document.getElementById('qrAutocomplete');
+        if (!q || q.length < 2) { list.classList.remove('open'); return; }
+
+        const scored = allAddresses.map(a => ({
+          ...a,
+          score: Math.max(
+            fuzzyScore(q, a.address),
+            a.city ? fuzzyScore(q, a.address + ' ' + a.city) : 0
+          )
+        })).filter(a => a.score >= 30).sort((a, b) => b.score - a.score).slice(0, 6);
+
+        if (!scored.length) { list.classList.remove('open'); return; }
+        list.innerHTML = scored.map(m =>
+          `<div class="autocomplete-item" onclick="selectQrAddress(this)" data-addr="${escHtml(m.address)}"><span class="ac-addr">${escHtml(m.address)}</span><span class="ac-city">${escHtml(m.city || '')}</span></div>`
+        ).join('');
+        list.classList.add('open');
+      }, 100);
+    });
+
+    document.getElementById('qr-address').addEventListener('blur', function() {
+      setTimeout(() => document.getElementById('qrAutocomplete').classList.remove('open'), 200);
+    });
+
+    function selectQrAddress(el) {
+      document.getElementById('qr-address').value = el.dataset.addr;
+      document.getElementById('qrAutocomplete').classList.remove('open');
+    }
+
+    // Geocode new addresses via Nominatim
+    function geocodeAddress(address) {
+      return fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(address + ', BC, Canada') + '&format=json&limit=1&countrycodes=ca&addressdetails=1', {
+        headers: { 'User-Agent': 'RentGoblin/1.0' }
+      }).then(r => r.json()).then(results => {
+        if (results.length > 0) {
+          const r = results[0];
+          const addr = r.address || {};
+          const cityName = addr.city || addr.town || addr.village || '';
+          const state = addr.state_code || addr.state || '';
+          const city = cityName && state ? cityName + ', ' + state.toUpperCase() : cityName || '';
+          return {
+            lat: parseFloat(r.lat),
+            lng: parseFloat(r.lon),
+            displayName: r.display_name,
+            city: city
+          };
+        }
+        return null;
+      }).catch(() => null);
+    }
+
+    function openQuickReview(prefillAddress) {
+      qrRating = 0;
+      qrSelectedTags = [];
+      document.getElementById('quickReviewForm').reset();
+      renderQrStars();
+      renderQrTags();
+      updateCharCount();
+      buildAddressList();
+
+      document.getElementById('quickReviewForm').style.display = '';
+      const successEl = document.getElementById('quickReviewContent').querySelector('.review-success');
+      if (successEl) successEl.remove();
+
+      if (prefillAddress) {
+        document.getElementById('qr-address').value = prefillAddress;
+      }
+
+      document.getElementById('quickReviewOverlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+      if (!prefillAddress) document.getElementById('qr-address').focus();
+    }
+
+    function closeQuickReview() {
+      document.getElementById('quickReviewOverlay').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('quickReviewOverlay').addEventListener('click', function(e) {
+      if (e.target === this) closeQuickReview();
+    });
+
+    async function submitQuickReview(e) {
+      e.preventDefault();
+      const address = document.getElementById('qr-address').value.trim();
+      if (!address) return;
+      if (!qrRating) {
+        document.getElementById('qr-stars').querySelector('button').focus();
+        return;
+      }
+
+      const moveIn = document.getElementById('qr-movein').value.trim();
+      const moveOut = document.getElementById('qr-moveout').value.trim();
+      if (!moveIn || !moveOut) return;
+      const moveInNum = parseInt(moveIn, 10);
+      const moveOutNum = parseInt(moveOut, 10);
+      if (isNaN(moveInNum) || isNaN(moveOutNum)) {
+        alert('Please enter valid years.');
+        return;
+      }
+      if (moveInNum >= moveOutNum) {
+        alert('Move-in year must be before move-out year.');
+        return;
+      }
+
+      const reviewText = document.getElementById('qr-review').value.trim();
+
+      const issueMap = {
+        'Pest Issues': 'Pest infestations',
+        'Noise Issues': 'Noise issues',
+        'Mold Issues': 'Mold or moisture issues',
+        'PM Issues': 'Poor property manager responsiveness',
+        'Elevator Issues': 'Elevator issues'
+      };
+      const issues = qrSelectedTags.map(t => issueMap[t]).filter(Boolean);
+
+      const existingMatch = findBestMatch(address);
+      const finalAddress = existingMatch ? existingMatch.address : address;
+
+      const submitBtn = document.querySelector('#quickReviewForm button[type="submit"]');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+
+      let buildingId;
+      if (existingMatch && existingMatch.id) {
+        buildingId = existingMatch.id;
+      } else {
+        // Create new building
+        const geo = await geocodeAddress(finalAddress);
+        const { data: newB, error: bErr } = await sb.from('buildings').insert({
+          address: finalAddress,
+          city: geo?.city || 'Vancouver, BC',
+          lat: geo ? geo.lat : null,
+          lng: geo ? geo.lng : null
+        }).select().single();
+        if (bErr) {
+          alert('Error saving building: ' + bErr.message);
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Review';
+          return;
+        }
+        buildingId = newB.id;
+      }
+
+      // Insert review
+      const { error: rErr } = await sb.from('reviews').insert({
+        building_id: buildingId,
+        user_id: currentUser ? currentUser.id : null,
+        overall: qrRating,
+        pm_rating: null,
+        review_text: reviewText || ('Rated ' + qrRating + '/5' + (qrSelectedTags.length ? '. Tags: ' + qrSelectedTags.join(', ') : '')),
+        tags: issues,
+        move_in: moveIn,
+        move_out: moveOut
+      });
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit Review';
+
+      if (rErr) {
+        alert('Error saving review: ' + rErr.message);
+        return;
+      }
+
+      // Reload data
+      await loadData();
+      updateBanner();
+
+      // Show success
+      document.getElementById('quickReviewForm').style.display = 'none';
+      const successHtml = document.createElement('div');
+      successHtml.className = 'review-success';
+      successHtml.innerHTML = `
+        <svg width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12l2.5 2.5L16 9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Thank You!</h3>
+        <p>Your anonymous review for <strong>${escHtml(finalAddress)}</strong> is now live. You're helping future renters make better decisions.</p>
+        <button class="btn btn-primary" onclick="closeQuickReview();renderCards(document.getElementById('searchInput').value)">View Buildings</button>
+      `;
+      document.getElementById('quickReviewContent').appendChild(successHtml);
+      renderCards(document.getElementById('searchInput').value);
+    }
+
+    function findBestMatch(input) {
+      const q = input.toLowerCase().trim();
+      const exact = buildings.find(b => b.address.toLowerCase() === q);
+      if (exact) return exact;
+      let best = null, bestScore = 0;
+      for (const b of buildings) {
+        const s = fuzzyScore(q, b.address);
+        if (s > bestScore) { bestScore = s; best = b; }
+      }
+      return bestScore >= 65 ? best : null;
+    }
+
+    function updateBanner() {
+      const count = rawReviews.length;
+      document.getElementById('bannerText').textContent = count + '+ reviews and counting';
+    }
+
+    // ── Toast helper ──
+    function showToast(msg) {
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
+    }
+
+    // ── Init ──
+    renderFilters();
+
+    // Show loading state
+    document.getElementById('cardGrid').innerHTML = '<div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div><div class="loading-text">Loading buildings...</div></div>';
+
+    (async function init() {
+      // Check auth session
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        currentUser = session.user;
+        updateAuthUI();
+      }
+
+      // Listen for auth changes
+      sb.auth.onAuthStateChange(async (event, session) => {
+        currentUser = session?.user || null;
+        updateAuthUI();
+        if (currentUser) {
+          await loadFavourites();
+          renderCards(document.getElementById('searchInput').value);
+        }
+      });
+
+      // Load data
+      await loadData();
+      if (currentUser) await loadFavourites();
+
+      updateBanner();
+      renderCards('');
+
+      // Show flag queue if admin mode requested (must run after auth is established)
+      if (new URLSearchParams(window.location.search).get('admin') === 'flags') {
+        if (currentUser) {
+          showFlagQueue();
+        } else {
+          alert('Please log in to view flagged reviews.');
+        }
+      }
+    })();
+  </script>
+
+</body>
+</html>
