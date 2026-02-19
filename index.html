@@ -2223,6 +2223,20 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl2cWN2YnJxYWt6dXBnY2tqY25yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEwNDA4MDEsImV4cCI6MjA4NjYxNjgwMX0.NINdwuYNuwsz1hnGEeGsfT12fMkyddBoaSlFqMrWieY';
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    // ── IP Ban Check ──
+    async function checkIp() {
+      try {
+        const res = await fetch(SUPABASE_URL + '/functions/v1/check-ip', {
+          headers: { 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY }
+        });
+        const data = await res.json();
+        if (data.allowed === false) return { allowed: false, ip: data.ip };
+        return { allowed: true, ip: data.ip || null };
+      } catch {
+        return { allowed: true, ip: null };
+      }
+    }
+
     // ── Auth State ──
     let currentUser = null;
     let userFavourites = new Set();
@@ -2968,6 +2982,12 @@
     async function submitReview(e) {
       e.preventDefault();
 
+      const ipCheck = await checkIp();
+      if (!ipCheck.allowed) {
+        alert('Your IP address has been banned from submitting reviews.');
+        return;
+      }
+
       const address = document.getElementById('rf-address').value.trim();
       const city = document.getElementById('rf-city').value.trim();
       const review = document.getElementById('rf-review').value.trim();
@@ -3016,7 +3036,8 @@
         review_text: review,
         move_in: moveIn,
         move_out: moveOut,
-        tags: checkedIssues
+        tags: checkedIssues,
+        ip_address: ipCheck.ip
       });
 
       if (rErr) { alert('Error saving review: ' + rErr.message); return; }
@@ -3358,6 +3379,13 @@
 
     async function submitQuickReview(e) {
       e.preventDefault();
+
+      const ipCheck = await checkIp();
+      if (!ipCheck.allowed) {
+        alert('Your IP address has been banned from submitting reviews.');
+        return;
+      }
+
       const address = document.getElementById('qr-address').value.trim();
       if (!address) return;
       if (!qrRating) {
@@ -3427,7 +3455,8 @@
         review_text: reviewText || ('Rated ' + qrRating + '/5' + (qrSelectedTags.length ? '. Tags: ' + qrSelectedTags.join(', ') : '')),
         tags: issues,
         move_in: moveIn,
-        move_out: moveOut
+        move_out: moveOut,
+        ip_address: ipCheck.ip
       });
 
       submitBtn.disabled = false;
