@@ -1797,6 +1797,27 @@
       text-align: center;
       transition: opacity 0.3s;
     }
+
+    /* Form validation error states */
+    .form-group.error input,
+    .form-group.error textarea,
+    .form-group.error select {
+      border-color: #c0392b;
+      box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.1);
+    }
+
+    .form-group.error .star-input {
+      outline: 2px solid #c0392b;
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    .field-error {
+      color: #c0392b;
+      font-size: 0.8rem;
+      margin-top: 4px;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -2979,6 +3000,33 @@
       arrow.style.transform = fields.classList.contains('open') ? 'rotate(180deg)' : '';
     }
 
+    function showFieldError(fieldId, message) {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      const group = field.closest('.form-group');
+      if (!group) return;
+      group.classList.add('error');
+      let msg = group.querySelector('.field-error');
+      if (!msg) {
+        msg = document.createElement('div');
+        msg.className = 'field-error';
+        group.appendChild(msg);
+      }
+      msg.textContent = message;
+      field.addEventListener('focus', function handler() {
+        group.classList.remove('error');
+        if (msg.parentNode) msg.remove();
+        field.removeEventListener('focus', handler);
+      }, { once: true });
+    }
+
+    function clearFieldErrors(formId) {
+      const form = document.getElementById(formId);
+      if (!form) return;
+      form.querySelectorAll('.form-group.error').forEach(g => g.classList.remove('error'));
+      form.querySelectorAll('.field-error').forEach(el => el.remove());
+    }
+
     async function submitReview(e) {
       e.preventDefault();
 
@@ -2995,7 +3043,14 @@
       const moveOut = document.getElementById('rf-moveout').value.trim();
       const checkedIssues = [...document.querySelectorAll('#rf-issues input:checked')].map(cb => cb.value);
 
-      if (!address || !review) return;
+      clearFieldErrors('reviewForm');
+      let hasError = false;
+      if (!address) { showFieldError('rf-address', 'Please enter a building address'); hasError = true; }
+      if (!review) { showFieldError('rf-review', 'Please write a review'); hasError = true; }
+      if (hasError) {
+        document.querySelector('#reviewForm .form-group.error input, #reviewForm .form-group.error textarea')?.focus();
+        return;
+      }
 
       // Check password strength if account section is open
       const rfPw = document.getElementById('rf-password').value;
@@ -3386,24 +3441,30 @@
         return;
       }
 
+      clearFieldErrors('quickReviewForm');
       const address = document.getElementById('qr-address').value.trim();
-      if (!address) return;
-      if (!qrRating) {
-        document.getElementById('qr-stars').querySelector('button').focus();
+      const moveIn = document.getElementById('qr-movein').value.trim();
+      const moveOut = document.getElementById('qr-moveout').value.trim();
+
+      let hasError = false;
+      if (!address) { showFieldError('qr-address', 'Please enter a building address'); hasError = true; }
+      if (!qrRating) { showFieldError('qr-stars', 'Please select a rating'); hasError = true; }
+      if (!moveIn) { showFieldError('qr-movein', 'Please enter a move-in year'); hasError = true; }
+      if (!moveOut) { showFieldError('qr-moveout', 'Please enter a move-out year'); hasError = true; }
+      if (hasError) {
+        document.querySelector('#quickReviewForm .form-group.error input, #quickReviewForm .form-group.error .star-input')?.focus();
         return;
       }
 
-      const moveIn = document.getElementById('qr-movein').value.trim();
-      const moveOut = document.getElementById('qr-moveout').value.trim();
-      if (!moveIn || !moveOut) return;
       const moveInNum = parseInt(moveIn, 10);
       const moveOutNum = parseInt(moveOut, 10);
       if (isNaN(moveInNum) || isNaN(moveOutNum)) {
-        alert('Please enter valid years.');
+        if (isNaN(moveInNum)) showFieldError('qr-movein', 'Please enter a valid year');
+        if (isNaN(moveOutNum)) showFieldError('qr-moveout', 'Please enter a valid year');
         return;
       }
       if (moveInNum >= moveOutNum) {
-        alert('Move-in year must be before move-out year.');
+        showFieldError('qr-moveout', 'Move-out year must be after move-in year');
         return;
       }
 
